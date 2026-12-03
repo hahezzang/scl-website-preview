@@ -1,0 +1,194 @@
+# Sveltia CMS configuration — the web form editor at /admin
+# Docs: https://sveltiacms.app/docs  ·  Content rules: CONTENT_GUIDE.md
+# Every save = one Git commit to the repository → GitHub Actions rebuilds the site automatically.
+
+backend:
+  name: github
+  repo: hahezzang/scl-website
+  branch: main
+  commit_messages:
+    create: "Add {{collection}}: {{slug}}"
+    update: "Update {{collection}}: {{slug}}"
+    delete: "Delete {{collection}}: {{slug}}"
+    uploadMedia: "Upload {{path}}"
+    deleteMedia: "Delete {{path}}"
+
+media_folder: public/images
+public_folder: /images
+
+slug:
+  encoding: ascii
+  clean_accents: true
+  sanitize_replacement: "-"
+
+collections:
+  # ───────────── MEMBERS ─────────────
+  - name: members
+    label: "MEMBERS (재학생)"
+    label_singular: "멤버"
+    description: "재학생 1명 = 파일 1개. 졸업하면 여기서 삭제하고 ALUMNI에 새로 추가하세요."
+    folder: src/content/members
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{name}}"
+    media_folder: /public/images/members
+    public_folder: /images/members
+    summary: "{{name}} · {{role}} · order {{order}}"
+    sortable_fields: [order, name]
+    fields:
+      - { name: name, label: "이름 (영문)", widget: string }
+      - name: role
+        label: "과정"
+        widget: select
+        options: ["Ph.D. Student", "M.S. Student", "Postdoc", "Researcher", "Visiting Researcher"]
+      - { name: order, label: "순서 (작을수록 앞)", widget: number, value_type: int, hint: "기존: 박사과정 0–3, 석사과정 4–9. 맨 뒤에 넣으려면 가장 큰 번호 + 1" }
+      - { name: photo, label: "사진 (세로 4:5 권장)", widget: image, required: false }
+      - { name: email, label: "이메일", widget: string, required: false }
+      - name: links
+        label: "링크 (LinkedIn, 개인 홈페이지, GitHub, Google Scholar)"
+        widget: list
+        required: false
+        summary: "{{label}} — {{url}}"
+        fields:
+          - { name: label, label: "이름", widget: select, options: ["LinkedIn", "Website", "GitHub", "Google Scholar", "Link"] }
+          - { name: url, label: "주소 (https://…)", widget: string }
+      - { name: legacyPath, label: "옛 사이트 주소 (수정 금지)", widget: hidden }
+      - { name: body, label: "상세 소개 (연구 관심사 등)", widget: markdown, required: false }
+
+  # ───────────── WORKS ─────────────
+  - name: works
+    label: "WORKS (논문·연구 성과)"
+    label_singular: "논문"
+    description: "논문 1편 = 파일 1개. 목록은 연도(최신순) → 순서 번호로 자동 정렬됩니다."
+    folder: src/content/works
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{year}}{{month}}{{day}}-{{title}}"
+    media_folder: /public/images/works
+    public_folder: /images/works
+    summary: "{{year}} · {{title}}"
+    sortable_fields: [year, order, title]
+    fields:
+      - { name: title, label: "논문 제목", widget: string }
+      - { name: venue, label: "학술지·학회 (권/호 포함)", widget: string, required: false, hint: "예: Proceedings of the ACM Web Conference 2027 (WWW '27)" }
+      - { name: year, label: "연도", widget: number, value_type: int, min: 1990, max: 2100 }
+      - { name: citation, label: "인용 한 줄 (기존 형식)", widget: text, hint: "예: \"Title.\" Venue, 2027." }
+      - { name: authors, label: "저자", widget: string, required: false }
+      - name: links
+        label: "링크 (DOI, arXiv, PDF …)"
+        widget: list
+        required: false
+        summary: "{{label}} — {{url}}"
+        fields:
+          - { name: label, label: "표시 이름", widget: string, default: "DOI" }
+          - { name: url, label: "주소 (https://…)", widget: string }
+      - { name: image, label: "대표 그림 (썸네일)", widget: image, required: false }
+      - { name: order, label: "같은 연도 안 순서 (작을수록 앞)", widget: number, value_type: int, default: -1, hint: "새 논문을 맨 앞에 두려면 기존 최소값보다 작은 수 (예: -1, -2 …)" }
+      - { name: legacyPath, label: "옛 사이트 주소 (수정 금지)", widget: hidden }
+      - { name: body, label: "상세 내용 (선택)", widget: markdown, required: false }
+
+  # ───────────── ALUMNI ─────────────
+  - name: alumni
+    label: "ALUMNI (졸업생)"
+    label_singular: "졸업생"
+    folder: src/content/alumni
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{name}}"
+    summary: "{{group}} · {{name}}"
+    sortable_fields: [order, group, name]
+    fields:
+      - { name: name, label: "이름 (영문)", widget: string }
+      - { name: group, label: "졸업 연도 (필터 버튼 이름)", widget: string, hint: "예: 2027 · 기존 그룹: 2026, 2025, 2024, 2022, 2020, 2018, 2017, Etc." }
+      - { name: order, label: "순서 (작을수록 위)", widget: number, value_type: int, default: -1, hint: "최근 졸업생을 맨 위에: 기존 최소값보다 작은 수" }
+      - { name: body, label: "학력·소속", widget: markdown, required: false, hint: "**Bachelor's** / **Master's** 처럼 굵게 표시한 제목 아래 줄마다 적기" }
+
+  # ───────────── MOMENTS ─────────────
+  - name: moments
+    label: "MOMENTS (행사 사진)"
+    label_singular: "사진"
+    folder: src/content/moments
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{year}}-{{month}}-{{day}}-{{title}}"
+    media_folder: /public/images/moments
+    public_folder: /images/moments
+    summary: "{{title}}"
+    sortable_fields: [order, date, title]
+    fields:
+      - { name: title, label: "캡션 제목", widget: string, required: false, hint: "기존 형식: MM.DD. YY. 제목 (예: 03.15. 27. Spring Lab Party)" }
+      - { name: date, label: "날짜", widget: datetime, time_format: false, format: "YYYY-MM-DD", required: false }
+      - { name: image, label: "사진", widget: image, required: false, hint: "사진 또는 영상 중 하나는 꼭 넣어 주세요" }
+      - { name: video, label: "영상 (mp4)", widget: file, required: false }
+      - { name: alt, label: "사진 설명 (시각장애인용 대체 텍스트)", widget: string, required: false }
+      - { name: description, label: "설명", widget: text, required: false }
+      - name: link
+        label: "관련 링크"
+        widget: object
+        required: false
+        fields:
+          - { name: label, label: "표시 이름", widget: string }
+          - { name: url, label: "주소 (https://…)", widget: string }
+      - { name: order, label: "순서 (작을수록 앞)", widget: number, value_type: int, default: -1, hint: "최신 사진을 맨 앞에: 기존 최소값보다 작은 수" }
+      - { name: legacyPath, label: "옛 사이트 주소 (수정 금지)", widget: hidden }
+
+  # ───────────── NEWS COVERAGE ─────────────
+  - name: news
+    label: "NEWS COVERAGE (랩 소식·언론 보도)"
+    label_singular: "소식"
+    folder: src/content/news
+    extension: md
+    format: frontmatter
+    create: true
+    slug: "{{year}}{{month}}{{day}}-{{hour}}{{minute}}{{second}}"
+    media_folder: /public/images/news
+    public_folder: /images/news
+    summary: "{{dateText}} · {{title}}"
+    sortable_fields: [order, date, title]
+    fields:
+      - { name: title, label: "제목", widget: string, hint: "기존 형식 예: 2027년 ○○ 장학생 선정 | 박지우 석사과정, 2027. 03. 02." }
+      - { name: dateText, label: "날짜 (표시용)", widget: string, required: false, hint: "예: 2027. 03. 02." }
+      - { name: date, label: "날짜 (정렬·연도 필터용)", widget: datetime, time_format: false, format: "YYYY-MM-DD", required: false }
+      - { name: source, label: "매체 이름", widget: string, required: false }
+      - name: links
+        label: "링크"
+        widget: list
+        required: false
+        summary: "{{label}} — {{url}}"
+        fields:
+          - { name: label, label: "표시 이름", widget: string, default: "Article" }
+          - { name: url, label: "주소 (https://…)", widget: string }
+      - { name: image, label: "대표 이미지", widget: image, required: false }
+      - { name: order, label: "순서 (작을수록 위)", widget: number, value_type: int, default: -1, hint: "최신 소식을 맨 위에: 기존 최소값보다 작은 수" }
+      - { name: legacyPath, label: "옛 사이트 주소 (수정 금지)", widget: hidden }
+      - { name: body, label: "본문", widget: markdown, required: false }
+
+  # ───────────── PROFESSOR ─────────────
+  - name: professor
+    label: "PROFESSOR (교수님)"
+    files:
+      - name: wonjae-lee
+        label: "이원재 교수님"
+        file: src/content/professor/wonjae-lee.md
+        media_folder: /public/images/professor
+        public_folder: /images/professor
+        fields:
+          - { name: name, label: "이름 (영문)", widget: string }
+          - { name: nameKo, label: "이름 (한글)", widget: string, required: false }
+          - { name: title, label: "제목", widget: hidden, default: "PROFESSOR" }
+          - { name: photo, label: "사진", widget: image }
+          - { name: education, label: "학력 (한 줄에 하나)", widget: list, field: { name: item, label: "학력", widget: string } }
+          - { name: interests, label: "연구 분야 (한 줄에 하나)", widget: list, field: { name: item, label: "분야", widget: string } }
+          - { name: emailDisplay, label: "이메일 표시", widget: string, hint: "기존처럼 id_at_kaist.ac.kr 형식" }
+          - name: links
+            label: "링크"
+            widget: list
+            required: false
+            fields:
+              - { name: label, label: "표시 이름", widget: string }
+              - { name: url, label: "주소", widget: string }
+          - { name: body, label: "본문 (현재 사용 안 함)", widget: hidden }
